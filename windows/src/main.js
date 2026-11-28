@@ -124,6 +124,7 @@ const { createShareCard } = require('./sharecard');
 const { createShortcuts } = require('./shortcuts');
 const panes = require('./panes');
 const tabdrag = require('./tabdrag');
+const { createLoopBreaker } = require('./windowloop');
 const { createEnvBridge } = require('./envbridge');
 const { createEnvNative } = require('./envnative');
 const { createGitShip } = require('./gitship');
@@ -883,7 +884,7 @@ const toNotices = (call) => runPanel(panels.notices, `window.__messages && __mes
 // A note out of the dashboard in a window of its own (notewindow.js), and the community feed's corner window (feedpanel.js).
 const noteWindows = createNoteWindows({
   BrowserWindow, screen, dialog, WEB, settings, webPrefs, bootFor, checkPages, ownerView: () => dashView, getDash: () => dash,
-  pin: pinToDash, uiScale: () => themes.uiScale(), streamerOn: () => streamer.on, quitting: () => quitting, bg: () => themes.color('--bg'),
+  pin: pinToDash, pinSoon, uiScale: () => themes.uiScale(), streamerOn: () => streamer.on, quitting: () => quitting, bg: () => themes.color('--bg'),
   opacity: () => WINDOW_OPACITY, editMenu,
   // A shared note's own parts and the friends' and shared notes' calls, for a note window's page (it has no `cloud`).
   notesSync, social: (method, p, body) => cloud.social(method, p, body), openSignIn,
@@ -1536,17 +1537,24 @@ function createDashboard() {
   setTimeout(show, 4000);
   const visibility = () => toDash(`visibility(${win.isVisible() && !win.isMinimized()}, ${!!BaseWindow.getFocusedWindow()})`);
   for (const ev of ['focus', 'blur', 'minimize', 'restore', 'show', 'hide']) win.on(ev, () => setImmediate(visibility));
-  for (const ev of ['focus', 'restore', 'show']) win.on(ev, pinAllToDash);
-  for (const ev of ['focus', 'restore', 'show']) win.on(ev, () => noteWindows.pinAll());
+  // Its terminal, chat and note windows ride on it again once it has settled (whenSettled), never inside these events.
+  for (const ev of ['focus', 'restore', 'show']) {
+    win.on(ev, () => whenSettled(win, () => {
+      pinAllToDash();
+      noteWindows.pinAll();
+    }));
+  }
+  watchLoop(win);
   // Viktoria walks on the dashboard's surfaces: where it is, how big and whether it shows are hers to know.
   for (const ev of ['move', 'resize', 'minimize', 'restore', 'maximize', 'unmaximize', 'show', 'hide', 'enter-full-screen', 'leave-full-screen']) {
     win.on(ev, () => mascot.dashboardChanged());
   }
   // The dashboard brought to the front by Windows (a terminal in front of it hid, with Ctrl+W or the swapped Esc, or
   // Alt+Tab) is a window with neither page holding the keys: they went nowhere, the menu's (Ctrl+Shift+N, Ctrl+K…)
-  // too. Its page gets them then, as showDashboard gives them.
+  // too. Its page gets them then, as showDashboard gives them. Never while it's minimized or hidden, or held (pinToDash):
+  // focusing a page activates its window, which brings a minimized one back up (the terminal windows' focus).
   win.on('focus', () => setImmediate(() => {
-    if (win.isDestroyed() || !win.isFocused()) return;
+    if (win.isDestroyed() || !win.isFocused() || !win.isVisible() || win.isMinimized() || loops.held(win)) return;
     if (!dashView.webContents.isFocused()) dashView.webContents.focus();
   }));
   // The level-up waits for the app to be in front (the notices' "focus"): the app's focus events are BrowserWindows'.
@@ -2239,13 +2247,56 @@ function handleRadar(msg) {
 let modalOpen = false;
 // The terminal windows pinned on top of every app (their strip's pin, term:pin): never the dashboard's children then.
 const pinnedWins = new WeakSet();
+// A window minimized and restored, or hidden and shown, over and over (windowloop.js): while it's held nothing re-owns or
+// refocuses it, and it stays off the dashboard, so a loop nobody foresaw dies out instead of freezing the PC.
+const loops = createLoopBreaker();
 function pinToDash(win) {
   if (PROBE || !win || win.isDestroyed() || win.isMinimized()) return;
-  const parent = !modalOpen && !pinnedWins.has(win) && dash && !dash.isDestroyed() && dash.isVisible() && !dash.isMinimized() ? dash : null;
-  if (win.getParentWindow() !== parent) win.setParentWindow(parent);
+  const parent = !modalOpen && !pinnedWins.has(win) && dash && !dash.isDestroyed() && dash.isVisible() && !dash.isMinimized()
+    && !loops.held(win) && !loops.held(dash) ? dash : null;
+  if (win.getParentWindow() === parent) return;
+  win.setParentWindow(parent);
+  // Taken back by the dashboard: one of the changes a loop is made of.
+  if (parent) windowChanged(win);
+}
+// Owner changes wait for the window to settle. Windows animates a minimize or a restore, adds or drops a window's taskbar
+// button as its owner changes, and hides and shows owned windows with their owner: an owner changed inside a window's
+// focus, restore or show event answered Windows halfway through its own move, and could set off the next one. So the
+// change comes 150 ms after the last of a burst of those events, and only to a window then on screen, not minimized and
+// not held. One timer per window: the latest asked wins.
+const SETTLE_MS = 150;
+const settling = new WeakMap(); // window -> its timer
+function whenSettled(win, fn) {
+  if (!win || win.isDestroyed()) return;
+  clearTimeout(settling.get(win));
+  settling.set(win, setTimeout(() => {
+    settling.delete(win);
+    if (win.isDestroyed() || !win.isVisible() || win.isMinimized() || loops.held(win)) return;
+    fn();
+  }, SETTLE_MS));
+}
+/** `win` on the dashboard again once it has settled, if `ok()` still says so then (it may have gone on top meanwhile). */
+function pinSoon(win, ok) {
+  whenSettled(win, () => (!ok || ok()) && pinToDash(win));
+}
+// Each minimize, restore, show and hide of `win` counts towards a loop.
+function watchLoop(win) {
+  for (const ev of ['minimize', 'restore', 'show', 'hide']) win.on(ev, () => windowChanged(win));
+}
+// The change that starts a hold lets the window go of the dashboard (out of the event, not inside it) and leaves a line in
+// hangs.log, so a report of it can be told apart from a hang.
+function windowChanged(win) {
+  if (!loops.note(win)) return;
+  setTimeout(() => {
+    if (win.isDestroyed()) return;
+    if (win !== dash && win.isVisible() && win.getParentWindow()) win.setParentWindow(null);
+    const f = [...frames].find((x) => x.win === win);
+    const wc = (f && pageOf(f.views.get(f.focus))) || pageOf(win === dash ? dashView : win);
+    if (wc) hangLog(wc, 'window loop (minimized and restored, or hidden and shown, over and over): left alone for 5 s');
+  }, 0);
 }
 function pinAllToDash() {
-  if (modalOpen || !dash || dash.isDestroyed() || !dash.isVisible() || dash.isMinimized()) return;
+  if (modalOpen || !dash || dash.isDestroyed() || !dash.isVisible() || dash.isMinimized() || loops.held(dash)) return;
   for (const c of chats.values()) if (!c.steppedAside && c.win && !c.win.isDestroyed() && c.win.isVisible() && !c.win.isMinimized()) pinToDash(c.win);
   for (const w of panels.chats.values()) if (!w.steppedAside && !w.isDestroyed() && w.isVisible()) pinToDash(w);
 }
@@ -2657,9 +2708,17 @@ function newFrame(place) {
   });
   // Back in front: the pane that had the keys has them again (a click on another pane gives them to that one after), its
   // worktree's status (and its pull request, at most every 20 s) is read again, and the menu's worktree items follow it.
+  // The keys go back a moment later, and only to a window still on screen, not minimized and still in front then:
+  // focusing a page activates its window, and on Windows that restores a minimized one and raises it (Chromium's
+  // HWNDMessageHandler::Activate). A window given "focus" on its way down to the taskbar, or as the taskbar handed it over,
+  // could come straight back up and fight Windows' minimize (in 0.28.0 a Codex window blinked 2 to 4 times a second, from
+  // its taskbar button, until the PC froze).
   win.on('focus', () => {
-    const view = f.views.get(f.focus);
-    if (view && ![...f.views.values()].some((v) => !v.webContents.isDestroyed() && v.webContents.isFocused())) view.webContents.focus();
+    setImmediate(() => {
+      if (win.isDestroyed() || !win.isVisible() || win.isMinimized() || !win.isFocused() || loops.held(win)) return;
+      const view = f.views.get(f.focus);
+      if (view && !view.webContents.isDestroyed() && ![...f.views.values()].some((v) => !v.webContents.isDestroyed() && v.webContents.isFocused())) view.webContents.focus();
+    });
     const c = chats.get(f.focus);
     if (c) {
       touchTerminal(f.focus);
@@ -2682,7 +2741,9 @@ function newFrame(place) {
     });
   }
   win.on('minimize', () => win.getParentWindow() && win.setParentWindow(null));
-  win.on('restore', () => !f.steppedAside && pinToDash(win));
+  // Pinned again once the restore has settled (whenSettled), not inside it.
+  win.on('restore', () => pinSoon(win, () => !f.steppedAside));
+  watchLoop(win);
   // Closing a window (Ctrl+Shift+W, its ×) only hides it, as on the Mac: what runs in its tabs and panes goes on, Claude as a
   // session on the orbit and a terminal as the same car it was (no blast), and a click there brings the window back. End
   // Session ends one. Quitting closes them all: their sessions were seen to just before (the host's go on).
@@ -2854,6 +2915,10 @@ function hudOf(f) {
 /** The tab in front's panes where they go (the others' hidden), and the tab bar and each page told how things are. */
 function layoutFrame(f) {
   if (f.win.isDestroyed()) return;
+  // Not while it's minimized, its content area 0 by 0 then: every pane would be laid out (and its terminal sized) to
+  // nothing and back at each minimize. Its restore (and the resize after it) lays it out again.
+  const content = f.win.contentView.getBounds();
+  if (f.win.isMinimized() || content.width < 8 || content.height < 8) return;
   const shown = f.tabs[f.active];
   const area = areaOf(f);
   const zoomed = f.zoom && panes.has(shown, f.zoom);
@@ -2884,7 +2949,8 @@ function focusPane(f, id) {
   f.focus = id;
   f.history = [...f.history.filter((x) => x !== id), id];
   layoutFrame(f);
-  if (f.win.isVisible()) f.views.get(id).webContents.focus();
+  // Not to a minimized window: focusing its page would bring it back up (newFrame's focus).
+  if (f.win.isVisible() && !f.win.isMinimized()) f.views.get(id).webContents.focus();
   const c = chats.get(id);
   if (c) sendInfo(id, c);
   // The menu's terminal items (Copy Claude's Last Reply…) and worktree items follow the pane with the keys.
@@ -4759,6 +4825,7 @@ function chatPanel() {
     win = panelWindow('chat');
     panels.chats.set('chat', win);
     for (const ev of ['show', 'hide', 'minimize', 'restore']) win.on(ev, () => setImmediate(tellShowing));
+    watchLoop(win);
     win.on('closed', () => {
       // Its timer stops too (stopShake doesn't touch a destroyed window).
       stopShake(win);

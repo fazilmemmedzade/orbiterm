@@ -18,7 +18,7 @@ const FLUSH = 'return window.Notes && Notes.flush ? await Notes.flush() : true';
 const AI_KEY = 'notesAI';
 const AI_MODES = ['off', 'read', 'write'];
 
-function createNoteWindows({ BrowserWindow, screen, dialog, WEB, settings, webPrefs, bootFor, checkPages, ownerView, getDash, pin, uiScale, streamerOn, quitting, bg, opacity, editMenu, notesSync, social, openSignIn }) {
+function createNoteWindows({ BrowserWindow, screen, dialog, WEB, settings, webPrefs, bootFor, checkPages, ownerView, getDash, pin, pinSoon, uiScale, streamerOn, quitting, bg, opacity, editMenu, notesSync, social, openSignIn }) {
   const open = new Map(); // note id -> its window's record
   let restored = false;
   let watching = false;
@@ -146,7 +146,8 @@ function createNoteWindows({ BrowserWindow, screen, dialog, WEB, settings, webPr
       e.preventDefault();
       close(n, true);
     });
-    win.on('focus', () => !n.onTop && !n.steppedAside && attach(n));
+    // Above the dashboard again once its focus has settled (main.js's pinSoon), never inside the focus event itself.
+    win.on('focus', () => pinSoon(win, () => !n.onTop && !n.steppedAside && !n.closing));
     win.on('resized', () => remember(n));
     win.on('moved', () => remember(n));
     watchScreens();
