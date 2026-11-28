@@ -41,6 +41,12 @@
     fontSize: window.__termFont || 14, lineHeight: 1.1, ...cursor(), scrollback: 10000, allowProposedApi: true,
     // Text never fades into its background (Claude's diffs paint lines green and red), as the Mac app's terminals do.
     minimumContrastRatio: 4.5, theme: palette(),
+    // The shell runs in ConPTY, and xterm.js is told so (and the Windows build, main.js's WIN_BUILD), as VS Code does. A
+    // window grown taller then gets empty rows at the bottom, as ConPTY's own screen does, where xterm.js would bring lines
+    // back down from the scrollback: the screen sat rows below ConPTY's, which repaints only the rows it thinks changed,
+    // and Codex's and agy's footer (drawn in place, under a long history) stayed behind two and three times. Before
+    // build 21376 ConPTY doesn't rewrap lines on a width change either, and xterm.js doesn't then.
+    ...(window.__winBuild ? { windowsPty: { backend: 'conpty', buildNumber: window.__winBuild } } : {}),
   });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
@@ -116,19 +122,34 @@
     },
   });
   const size = () => ({ cols: term.cols, rows: term.rows });
+  // Not while the page is hidden (a tab behind, a minimized window), nor to a size under 20 by 5 (terminals.js's least):
+  // the page can measure next to nothing then, xterm.js would fit it to 2 by 1, and Codex and agy draw themselves again for
+  // it. The terminal keeps its size until it's shown again (visibilitychange, below).
   const refit = () => {
+    if (document.hidden) return;
     try {
-      fit.fit();
+      const d = fit.proposeDimensions();
+      if (d && d.cols >= 20 && d.rows >= 5) fit.fit();
     } catch {}
   };
+  // A pane moved or resized takes its new size once the layout has settled (80 ms without another change), the terminal
+  // and its shell together: a tab bar coming or going, a split's header, the slim strip and Maximize Pane move a pane a few
+  // times in a row, and every size that reached ConPTY had Codex and agy draw themselves again. Holding back only the
+  // shell's size would be worse: the terminal would shrink and grow back on its own, ConPTY never hearing of it (the same
+  // size, so no repaint), and their footer would come out two rows below the one on screen, three times over.
+  let fitTimer = 0;
+  const refitSoon = () => {
+    clearTimeout(fitTimer);
+    fitTimer = setTimeout(refit, 80);
+  };
   refit();
-  new ResizeObserver(refit).observe(document.getElementById('term'));
-  addEventListener('resize', refit);
+  new ResizeObserver(refitSoon).observe(document.getElementById('term'));
+  addEventListener('resize', refitSoon);
   addEventListener('focus', () => {
-    refit();
+    refitSoon();
     term.focus();
   });
-  document.addEventListener('visibilitychange', () => !document.hidden && refit());
+  document.addEventListener('visibilitychange', () => !document.hidden && refitSoon());
   addEventListener('themechange', () => Object.assign(term.options, { theme: palette(), ...cursor() }));
   // The terminals' font family changed in Settings ("" is back to the usual stack).
   atl.on('term:family', (f) => {

@@ -42,6 +42,8 @@ if (boot.look) contextBridge.executeInMainWorld({ func: (look) => { window.__ter
 if (boot.termFont) contextBridge.exposeInMainWorld('__termFont', boot.termFont);
 // Its font family when one is picked in Settings (termfont.js); empty, the page's own stack.
 if (boot.termFamily) contextBridge.exposeInMainWorld('__termFamily', boot.termFamily);
+// The Windows build its ConPTY comes with (main.js's WIN_BUILD), for xterm.js's windowsPty.
+if (boot.winBuild) contextBridge.exposeInMainWorld('__winBuild', boot.winBuild);
 // Her page learns where her downloaded pak is only when it is there (mascotasset.js serves it to her window alone).
 if (boot.mascot && boot.pak) contextBridge.exposeInMainWorld('__viktoriaPak', 'viktoria://pak');
 if (boot.role) contextBridge.exposeInMainWorld('__MESSAGES_ROLE__', boot.role);

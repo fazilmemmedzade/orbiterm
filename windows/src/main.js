@@ -2603,12 +2603,15 @@ let chatCascade = 0;
 // `transparent` needs a frameless one, which can't be resized), so the whole window is 90% opaque, its text and title bar
 // too, where the Mac keeps the text solid.
 const WINDOW_OPACITY = 0.9;
+// The Windows build (10.0.26100 is 26100): the terminals' ConPTY is the system's (host.cs, node-pty), and xterm.js needs to
+// know which it is (pages/terminal.js's windowsPty), as VS Code tells it.
+const WIN_BUILD = process.platform === 'win32' ? Number(os.release().split('.')[2]) || 0 : 0;
 function openChatWindow({ id = crypto.randomUUID(), cwd, claudeArgs, claude = !!claudeArgs, sessionId, title, show = true, into = null, account = null }) {
   // The terminal's own page, in a view: it moves between tabs, panes and windows with its session running on.
   const view = new WebContentsView({ webPreferences: webPrefs() });
   view.setBackgroundColor(themes.color('--code-bg'));
   const wc = view.webContents;
-  bootFor(wc, { termFont: termFontSize(), termFamily: termFont.chosen(), keys: shortcuts.forTerminal() });
+  bootFor(wc, { termFont: termFontSize(), termFamily: termFont.chosen(), keys: shortcuts.forTerminal(), winBuild: WIN_BUILD });
   // `account`: the id of the Claude account it runs under (null: the default one), for a terminal's env and for the chip.
   const c = { page: view, frame: null, sessionId, cwd, claude, claudeArgs, title: title || path.basename(cwd || os.homedir()), startedAt: Date.now(), account };
   // Its window's: the tabs and panes of a window show, hide and stay on top together.
@@ -2923,20 +2926,22 @@ function layoutFrame(f) {
   const area = areaOf(f);
   const zoomed = f.zoom && panes.has(shown, f.zoom);
   const { rects, dividers } = zoomed ? { rects: new Map([[f.zoom, area]]), dividers: [] } : panes.layout(shown, area, PANE_GAP);
+  // Each page: whether it's one of several (dimmed without the keys, as in iTerm2; its strip slim then, the Mac's pane
+  // title bar, the window's bar above the panes carrying the rest), whether it has them, and whether the window's panes use
+  // more than one Claude account (the slim strip shows the account's disc then, as the Mac's does). Told before the panes
+  // move: the strip's new height and the pane's new size then come together, rather than the terminal shrinking for the
+  // new bounds and growing again a moment later when its strip went slim.
+  const key = `${f.tabs.length}|${rects.size}|${f.focus}|${[...rects.keys()].join(',')}|${!!f.acctMarks}`;
+  if (key !== f.stateKey) {
+    f.stateKey = key;
+    for (const [id, view] of f.views) send(view, 'term:pane', { tabs: f.tabs.length, panes: rects.size, split: panes.ids(shown).length > 1, shown: rects.has(id), focused: id === f.focus, accounts: !!f.acctMarks });
+  }
   for (const [id, view] of f.views) {
     const r = rects.get(id);
     if (r) view.setBounds(r);
     view.setVisible(!!r);
   }
   f.dividers = dividers;
-  // Each page: whether it's one of several (dimmed without the keys, as in iTerm2; its strip slim then, the Mac's pane
-  // title bar, the window's bar above the panes carrying the rest), whether it has them, and whether the window's panes use
-  // more than one Claude account (the slim strip shows the account's disc then, as the Mac's does).
-  const key = `${f.tabs.length}|${rects.size}|${f.focus}|${[...rects.keys()].join(',')}|${!!f.acctMarks}`;
-  if (key !== f.stateKey) {
-    f.stateKey = key;
-    for (const [id, view] of f.views) send(view, 'term:pane', { tabs: f.tabs.length, panes: rects.size, split: panes.ids(shown).length > 1, shown: rects.has(id), focused: id === f.focus, accounts: !!f.acctMarks });
-  }
   pushBar(f);
 }
 
