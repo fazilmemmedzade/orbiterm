@@ -77,4 +77,59 @@
     text-transform: uppercase;
     pointer-events: none;
   }
+
+  /* Tactical precision HUD toggles and switches */
+  .hk-sw.on, .hk-sw[aria-checked="true"],
+  .mn-settings .hk-row .hk-sw.on, .mn-settings .hk-row .hk-sw[aria-checked="true"],
+  .ks-row .hk-sw.on,
+  #pwr.on .pwr-sw, #strm.on .pwr-sw,
+  .pv-gh .hk-sw[aria-checked="true"] {
+    border-color: #2ec486;
+    background: rgba(46, 196, 134, 0.18);
+  }
+  .hk-sw.on i, .hk-sw[aria-checked="true"] i,
+  .mn-settings .hk-sw.on i, .mn-settings .hk-sw[aria-checked="true"] i,
+  .ks-row .hk-sw.on i,
+  #pwr.on .pwr-sw i, #strm.on .pwr-sw i,
+  .pv-gh .hk-sw[aria-checked="true"] i {
+    background: #2ec486;
+    box-shadow: 0 0 8px rgba(46, 196, 134, 0.7);
+  }
+
+  /* Tactical green button hovers */
+  .hk-row button {
+    border-color: #2ec486;
+    color: #2ec486;
+  }
+  .hk-row button:hover {
+    border-color: #2ec486;
+    background: #2ec486;
+    color: #0f1012;
+    box-shadow: 0 0 12px rgba(46, 196, 134, 0.45);
+  }
+  .topbtn.update {
+    border-color: rgba(46, 196, 134, 0.6);
+    color: #2ec486;
+  }
+  .topbtn.update:hover {
+    border-color: #2ec486;
+    background: #2ec486;
+    color: #0f1012;
+    box-shadow: 0 0 16px rgba(46, 196, 134, 0.55);
+  }
+  .mn-btn.go {
+    border-color: rgba(46, 196, 134, 0.6);
+    color: #2ec486;
+  }
+  .mn-btn.go:hover {
+    background: #2ec486;
+    color: #0f1012;
+  }
+}
+
+/* HK-416 crosshair as the mouse cursor: resting crimson reticle, tactical green on clickable target hover, silver flash while pressed. */
+@container style(--theme-id: hk416) {
+  * { cursor: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2232%22 height=%2232%22%3E%3Cpath d=%22M16 7 V12 M16 20 V25 M7 16 H12 M20 16 H25%22 stroke=%22%23000%22 stroke-opacity=%22.65%22 stroke-width=%224%22 stroke-linecap=%22square%22/%3E%3Cpath d=%22M16 7 V12 M16 20 V25 M7 16 H12 M20 16 H25%22 stroke=%22%23ff3b38%22 stroke-width=%222%22/%3E%3Crect x=%2215%22 y=%2215%22 width=%222%22 height=%222%22 fill=%22%23ff3b38%22 stroke=%22%23000%22 stroke-opacity=%22.65%22 stroke-width=%22.75%22/%3E%3C/svg%3E') 16 16, crosshair !important; }
+  :is(#activity .vs-ab, #board-view .lb-row, #git .vs-al, #git .vs-db, #git .vs-ph, #git .vs-r, #git .vs-si, #git .vs-sticky, #git .vs-sw, #git .vs-tab, #git .vs-tb, #hud button, #takeover.free, #viewctl button, .arc-btn, .askbox button, .brand, .card, .card .lights i, .dg-acts button, .dp-end, .dp-x, .gchip, .h-btns button, .hk-row button, .ks-all, .ks-key, .ks-undo, .lb-row, .lb-seg button, .lights i, .ln, .lvb[data-act], .mb.peek.fire, .mb.peek.note, .mb.peek.online, .mb.peek.update, .mb.peek.xp, .mb-actions button, .mb-input .send, .mb-more, .mb-msg.failed .b, .mb-switch button, .mb-text, .mb-x, .mn-btn, .mn-copy, .mn-ctx button, .mn-main[data-act], .mn-pick button, .mn-send, .mn-status, .mn-tabs button, .pie .hub, .pie .slice, .pk-bar button, .pk-crumbs span, .pk-ctx button, .pk-foot button, .pk-hid, .pk-place, .rf, .sc-ctx button, .sc-tile, .th-card, .topbtn, .wk, .yc, [role=button], a[href], button, input[type=button], input[type=checkbox], input[type=radio], input[type=submit], label, select, summary), :is(#activity .vs-ab, #board-view .lb-row, #git .vs-al, #git .vs-db, #git .vs-ph, #git .vs-r, #git .vs-si, #git .vs-sticky, #git .vs-sw, #git .vs-tab, #git .vs-tb, #hud button, #takeover.free, #viewctl button, .arc-btn, .askbox button, .brand, .card, .card .lights i, .dg-acts button, .dp-end, .dp-x, .gchip, .h-btns button, .hk-row button, .ks-all, .ks-key, .ks-undo, .lb-row, .lb-seg button, .lights i, .ln, .lvb[data-act], .mb.peek.fire, .mb.peek.note, .mb.peek.online, .mb.peek.update, .mb.peek.xp, .mb-actions button, .mb-input .send, .mb-more, .mb-msg.failed .b, .mb-switch button, .mb-text, .mb-x, .mn-btn, .mn-copy, .mn-ctx button, .mn-main[data-act], .mn-pick button, .mn-send, .mn-status, .mn-tabs button, .pie .hub, .pie .slice, .pk-bar button, .pk-crumbs span, .pk-ctx button, .pk-foot button, .pk-hid, .pk-place, .rf, .sc-ctx button, .sc-tile, .th-card, .topbtn, .wk, .yc, [role=button], a[href], button, input[type=button], input[type=checkbox], input[type=radio], input[type=submit], label, select, summary) * { cursor: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2232%22 height=%2232%22%3E%3Cpath d=%22M16 9 V14 M16 18 V23 M9 16 H14 M18 16 H23%22 stroke=%22%23000%22 stroke-opacity=%22.65%22 stroke-width=%224%22 stroke-linecap=%22square%22/%3E%3Cpath d=%22M16 9 V14 M16 18 V23 M9 16 H14 M18 16 H23%22 stroke=%22%232ec486%22 stroke-width=%222%22/%3E%3Crect x=%2215%22 y=%2215%22 width=%222%22 height=%222%22 fill=%22%232ec486%22 stroke=%22%23000%22 stroke-opacity=%22.65%22 stroke-width=%22.75%22/%3E%3C/svg%3E') 16 16, pointer !important; }
+  :is(:active, #x47#x47#x47) { cursor: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2232%22 height=%2232%22%3E%3Cpath d=%22M16 2 V7 M16 25 V30 M2 16 H7 M25 16 H30%22 stroke=%22%23000%22 stroke-opacity=%22.65%22 stroke-width=%224%22 stroke-linecap=%22square%22/%3E%3Cpath d=%22M16 2 V7 M16 25 V30 M2 16 H7 M25 16 H30%22 stroke=%22%23edf0f2%22 stroke-width=%222%22/%3E%3Crect x=%2215%22 y=%2215%22 width=%222%22 height=%222%22 fill=%22%23edf0f2%22 stroke=%22%23000%22 stroke-opacity=%22.65%22 stroke-width=%22.75%22/%3E%3C/svg%3E') 16 16, crosshair !important; }
 }
