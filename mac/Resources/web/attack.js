@@ -469,6 +469,10 @@ window.Attack = (() => {
     } catch {}
     clearTimeout(timer);
     timer = setTimeout(next, showMs + 300);
+    // Once the full-screen spaceship show finishes, leave light non-blocking cracks + 1-click Repair HUD.
+    setTimeout(() => {
+      if (window.AttackRepair && typeof AttackRepair.damage === 'function') AttackRepair.damage(name);
+    }, showMs);
   }
   function banner(name, kind = 'danger', taunt = false, sound = true) {
     try {

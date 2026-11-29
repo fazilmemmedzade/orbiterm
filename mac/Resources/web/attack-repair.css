@@ -1,0 +1,202 @@
+/* Post-attack non-blocking cracked glass & 1-click hull repair HUD */
+.atk-repair-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.atk-repair-overlay.damaged::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  box-shadow: inset 0 0 70px rgba(var(--warn-rgb, 255, 77, 77), 0.14);
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+}
+
+.atk-repair-overlay.repairing::before {
+  opacity: 0;
+}
+
+/* Subtle, non-blocking edge cracks (clicks & typing pass straight through) */
+.atk-repair-crack {
+  position: fixed;
+  width: 210px;
+  height: 210px;
+  transform: translate(-50%, -50%);
+  opacity: 0.48;
+  transition: opacity 0.55s ease, transform 0.55s ease;
+}
+
+.atk-repair-overlay.repairing .atk-repair-crack {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.75);
+}
+
+/* Nanite / laser repair sweep across viewport */
+.atk-repair-sweep {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: -12px;
+  height: 6px;
+  background: linear-gradient(90deg, transparent, var(--green, #2ec486), transparent);
+  box-shadow: 0 0 22px rgba(var(--green-rgb, 46, 196, 134), 0.85), 0 0 48px rgba(var(--green-rgb, 46, 196, 134), 0.4);
+  animation: atk-repair-scan 0.72s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+
+@keyframes atk-repair-scan {
+  0% { top: -12px; opacity: 0.95; }
+  85% { opacity: 0.95; }
+  100% { top: calc(100vh + 12px); opacity: 0; }
+}
+
+/* Floating Repair HUD pill (bottom-center, 1-click repair, auto-repairs after 45s) */
+.atk-repair-hud {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: 96;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 12px;
+  border: 1px solid rgba(var(--accent-rgb, 255, 59, 56), 0.55);
+  border-radius: 999px;
+  background: rgba(var(--panel-rgb, 18, 19, 21), 0.92);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55), 0 0 14px rgba(var(--accent-rgb, 255, 59, 56), 0.2);
+  color: var(--txt, #edf0f2);
+  font: 500 12px/1 var(--font, monospace);
+  pointer-events: auto;
+  animation: atk-repair-in 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes atk-repair-in {
+  from { opacity: 0; transform: translate(-50%, 14px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.atk-repair-hud.done {
+  border-color: rgba(var(--green-rgb, 46, 196, 134), 0.75);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 16px rgba(var(--green-rgb, 46, 196, 134), 0.3);
+}
+
+.atk-repair-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.atk-repair-info b {
+  color: var(--hi, #fff);
+  font-weight: 700;
+}
+
+.atk-repair-ic {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  color: var(--accent, #ff3b38);
+}
+
+.atk-repair-hud.done .atk-repair-ic {
+  color: var(--green, #2ec486);
+}
+
+.atk-hull {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--amber, #e6a838);
+  font-size: 11px;
+}
+
+.atk-hull-bar {
+  width: 34px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.atk-hull-bar i {
+  display: block;
+  height: 100%;
+  width: 45%;
+  background: var(--accent, #ff3b38);
+  border-radius: 3px;
+  transition: width 0.55s ease, background 0.3s ease;
+}
+
+.atk-repair-hud.done .atk-hull {
+  color: var(--green, #2ec486);
+}
+
+.atk-repair-hud.done .atk-hull-bar i {
+  width: 100%;
+  background: var(--green, #2ec486);
+}
+
+.atk-repair-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid rgba(var(--green-rgb, 46, 196, 134), 0.7);
+  border-radius: 999px;
+  background: rgba(var(--green-rgb, 46, 196, 134), 0.16);
+  color: var(--green, #2ec486);
+  font: 700 11px/1 var(--font, monospace);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s, box-shadow 0.14s;
+}
+
+.atk-repair-btn svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+.atk-repair-btn:hover {
+  background: var(--green, #2ec486);
+  color: var(--ink, #0f1012);
+  box-shadow: 0 0 12px rgba(var(--green-rgb, 46, 196, 134), 0.55);
+}
+
+.atk-repair-close {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--dim, #888);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.atk-repair-close svg {
+  width: 11px;
+  height: 11px;
+}
+
+.atk-repair-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--hi, #fff);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atk-repair-sweep,
+  .atk-repair-hud {
+    animation: none !important;
+  }
+}

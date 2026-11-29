@@ -182,7 +182,11 @@ window.Settings = (() => {
         row('show my name on the Tokens board', 'off: Anonymous on the Tokens board only · your total still counts', sw('tkn', 'Show my name on the Tokens board', true)) +
         // A friend's spaceship attack (attack.js): the switch's clicks and its state are attack.js's; its words too.
         (window.Attack?.on
-          ? row(window.Attack.text.setting.title, window.Attack.text.setting.hint, sw(`atk-on${window.Attack.on() ? ' on' : ''}`, window.Attack.text.setting.aria, window.Attack.on()))
+          ? row(
+              window.Attack.text.setting.title,
+              window.Attack.text.setting.hint,
+              `<span style="display:inline-flex;align-items:center;gap:8px">${window.AttackRepair ? '<button type="button" class="st-btn atk-repair-test" title="Preview cracked hull and repair HUD">Test Repair</button>' : ''}${sw(`atk-on${window.Attack.on() ? ' on' : ''}`, window.Attack.text.setting.aria, window.Attack.on())}</span>`,
+            )
           : '') +
         // A friend's nudge (messages.js, nudge.ts): `social.nudges`, kept with the account like the others; mutual, so off stops you sending too.
         row('let friends nudge me', "a friend's nudge shakes your chat with them for half a second and buzzes once \u00b7 off: nobody can nudge you, and you can't nudge them either", sw('ndg-on on', 'Let friends nudge me', true))) +
@@ -438,6 +442,10 @@ window.Settings = (() => {
     }
     const toPriv = page.querySelector('.st-atk-priv');
     if (toPriv) toPriv.onclick = () => show('privacy');
+    const atkRepairTest = page.querySelector('.atk-repair-test');
+    if (atkRepairTest && window.AttackRepair) {
+      atkRepairTest.onclick = () => window.AttackRepair.damage('Test Pilot');
+    }
     const mcpMode = page.querySelector('.st-mcp-mode');
     if (mcpMode) mcpMode.onclick = (e) => {
       const b = e.target.closest('button[data-mode]');
