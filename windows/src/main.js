@@ -296,8 +296,16 @@ const savers = createSavers({
   settings,
   ownDir: path.join(process.env.LOCALAPPDATA || app.getPath('appData'), 'atalay-terminal'),
   bundled: app.isPackaged
-    ? { rtk: path.join(process.resourcesPath, 'bin', 'rtk.exe'), caveman: path.join(process.resourcesPath, 'caveman') }
-    : { rtk: path.join(__dirname, '..', 'vendor', 'rtk', 'rtk.exe'), caveman: path.join(__dirname, '..', '..', 'mac', 'Resources', 'caveman') },
+    ? {
+        rtk: path.join(process.resourcesPath, 'bin', 'rtk.exe'),
+        caveman: path.join(process.resourcesPath, 'caveman'),
+        skills: path.join(process.resourcesPath, 'skills'),
+      }
+    : {
+        rtk: path.join(__dirname, '..', 'vendor', 'rtk', 'rtk.exe'),
+        caveman: path.join(__dirname, '..', '..', 'mac', 'Resources', 'caveman'),
+        skills: path.join(__dirname, '..', '..', 'mac', 'Resources', 'skills'),
+      },
   claudeDir: process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'),
   codexDir: process.env.CODEX_HOME || path.join(os.homedir(), '.codex'),
   home: os.homedir(),
@@ -5717,13 +5725,16 @@ ipcMain.handle('atl:post', async (e, name, body) => {
       case 'trash':
         if (e.sender !== pageOf(dashView)) throw new Error('not this page');
         return await handleTrash(body);
-      // Settings' token savers: their state with what rtk saved, and the switches.
+      // Settings' token savers and curated Claude skills.
       case 'savers':
         if (body.type === 'state') return await savers.state();
         if (body.type === 'set' && savers.known(body.which)) {
           await savers.set(body.which, body.on === true);
           return await savers.state();
         }
+        if (body.type === 'skills') return await savers.skillsState();
+        if (body.type === 'addSkill') return await savers.addSkill(body.id);
+        if (body.type === 'removeSkill') return await savers.removeSkill(body.id);
         throw new Error('unknown request');
       default:
         return null;

@@ -41,6 +41,7 @@ window.Settings = (() => {
     { id: 'appearance', name: t('settings.pane.appearance'), icon: svg('<path d="M8 1.8a6.2 6.2 0 1 0 0 12.4c.9 0 1.3-.6 1.3-1.2 0-.9-.8-1.2-.8-2 0-.7.6-1.2 1.3-1.2h1.6c1.7 0 2.8-1.1 2.8-2.7C14.2 4.1 11.4 1.8 8 1.8z"/><circle cx="4.9" cy="7.4" r=".9"/><circle cx="6.9" cy="4.6" r=".9"/><circle cx="10.2" cy="4.8" r=".9"/>') },
     { id: 'chats', name: t('settings.pane.chats'), icon: svg('<path d="M3 3h10a1.5 1.5 0 0 1 1.5 1.5v5.5A1.5 1.5 0 0 1 13 11.5H8.2L5 14v-2.5H3A1.5 1.5 0 0 1 1.5 10V4.5A1.5 1.5 0 0 1 3 3z"/><path d="M4.6 6.2 6.2 7.4 4.6 8.6M7.6 8.6h3"/>') },
     { id: 'claude', name: t('settings.pane.claude'), icon: svg('<circle cx="4.2" cy="8" r="2.1"/><circle cx="11.8" cy="8" r="2.1"/><path d="M6.3 8h3.4"/>') },
+    { id: 'skills', name: t('settings.pane.skills'), icon: svg('<path d="M8 1.8l1.65 3.65L13.5 7l-3.85 1.55L8 12.2 6.35 8.55 2.5 7l3.85-1.55z"/><path d="M12.6 11.2l.7 1.5 1.5.7-1.5.7-.7 1.5-.7-1.5-1.5-.7 1.5-.7z"/>') },
     // Right after Chats: both are about working in the terminals (Arc's word: the wheel opens with the mouse too).
     { id: 'shortcuts', name: t('settings.pane.shortcuts'), icon: svg('<rect x="1.5" y="4" width="13" height="8.5" rx="1.5"/><path d="M4.2 6.7h.01M6.4 6.7h.01M8.6 6.7h.01M10.8 6.7h.01M4.8 9.8h6.4"/>') },
     { id: 'privacy', name: t('settings.pane.privacy'), icon: svg('<rect x="3" y="7" width="10" height="7.2" rx="1.4"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2"/><path d="M8 10v1.6"/>') },
@@ -73,7 +74,7 @@ window.Settings = (() => {
 
   // The page cloud.js puts in the Settings window. c: { max, tag, ui, savers, archive, trash, keys }, what only cloud.js knows.
   function html(c) {
-    panes = PANES.filter((p) => p.id !== 'shortcuts' || c.keys);
+    panes = PANES.filter((p) => (p.id !== 'shortcuts' || c.keys) && (p.id !== 'skills' || c.savers));
     current = last(); // the gear opens the one used last; openSettings picks its own after (show(pane, false))
     const pw = window.__powerSave, dc = window.__discord;
     const T = (k, p) => esc(t(k, p));
@@ -175,6 +176,14 @@ window.Settings = (() => {
       `<p class="st-note">${T('settings.mcp.note1')}</p>` +
       `<p class="st-note">${T('settings.mcp.note2', { sign: t(WIN ? 'settings.mcp.signTray' : 'settings.mcp.signMenu') })}</p>`;
 
+    const skills = c.savers
+      ? '<label class="st-find"><svg class="st-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.3 10.3 3.6 3.6"/></svg>' +
+        `<input type="search" class="sk-find" placeholder="${T('settings.skills.search')}" aria-label="${T('settings.skills.searchAria')}" spellcheck="false" autocomplete="off" autocapitalize="off"></label>` +
+        '<p class="st-note sk-meta"></p>' +
+        `<section class="st-group"><div class="st-box sk-list"><p class="sk-empty">${T('settings.skills.loading')}</p></div></section>` +
+        `<p class="st-note sk-none" hidden>${T('settings.skills.none')}</p>`
+      : '';
+
     const privacy =
       group(T('settings.g.yourProfile'),
         row(T('settings.pub'), { cls: 'wp-pub-hint', text: T('settings.pub.hint') }, sw('pub', t('settings.pub.tip'), true)) +
@@ -257,6 +266,7 @@ window.Settings = (() => {
       pane('appearance', T('settings.pane.appearance'), '', appearance) +
       pane('chats', T('settings.pane.chats'), '', chats) +
       pane('claude', T('settings.pane.claude'), window.ClaudeAcct && window.webkit?.messageHandlers?.claudeAccounts ? T('settings.claude.leadAccts') : T('settings.claude.lead', { machine: MACHINE }), claude) +
+      (c.savers ? pane('skills', T('settings.pane.skills'), T('settings.skills.lead'), skills) : '') +
       (c.keys ? pane('shortcuts', T('settings.pane.shortcuts'), T('settings.keys.lead'), shortcuts) : '') +
       pane('privacy', T('settings.pane.privacy'), T('settings.privacy.lead'), privacy) +
       pane('general', T('settings.pane.general'), '', general) +
@@ -281,6 +291,7 @@ window.Settings = (() => {
     page.querySelectorAll('.st-pane').forEach((p) => (p.hidden = p.dataset.pane !== id));
     const main = page.querySelector('.st-main');
     if (main) main.scrollTop = 0;
+    if (id === 'skills') window.Cloud?.refreshSkills?.();
   }
 
   // Her switch, and the blocks that only make sense while she is on (Mischief, credits).
@@ -489,6 +500,7 @@ window.Settings = (() => {
     if (!page || !page.isConnected) return null;
     if (current === 'account') return page.querySelector('.acct-email, .acct-code') || page.querySelector('.st-nav button.on');
     if (current === 'shortcuts') return page.querySelector('.ks-find');
+    if (current === 'skills') return page.querySelector('.sk-find');
     return page.querySelector('.st-nav button.on');
   }
 

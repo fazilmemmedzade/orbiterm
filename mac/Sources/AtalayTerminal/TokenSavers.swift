@@ -688,6 +688,88 @@ enum TokenSavers {
 
     private static func shellQuote(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
 
+    // MARK: Skills
+
+    /// Curated Claude Code skills bundled in Resources/skills (or source tree during `swift run`).
+    private static var bundledSkills: URL? {
+        if let res = Bundle.main.resourceURL?.appendingPathComponent("skills"),
+           FileManager.default.fileExists(atPath: res.appendingPathComponent("catalog.json").path) {
+            return res
+        }
+        let dev = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources/skills")
+        return FileManager.default.fileExists(atPath: dev.appendingPathComponent("catalog.json").path) ? dev : nil
+    }
+    private static var skillsDir: URL { URL(fileURLWithPath: CLAUDE_DIR).appendingPathComponent("skills") }
+
+    private static func skillsCatalog() -> [[String: String]] {
+        guard let dir = bundledSkills,
+              let data = FileManager.default.contents(atPath: dir.appendingPathComponent("catalog.json").path),
+              let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+        else { return [] }
+        return arr.compactMap { entry in
+            guard let id = entry["id"] as? String, !id.isEmpty,
+                  let name = entry["name"] as? String,
+                  let description = entry["description"] as? String,
+                  let source = entry["source"] as? String
+            else { return nil }
+            return ["id": id, "name": name, "description": description, "source": source]
+        }
+    }
+
+    private static func isValidSkillId(_ id: String) -> Bool {
+        guard !id.isEmpty, !id.contains("/"), !id.contains("\\"), id != ".", id != "..", !id.contains("..") else { return false }
+        return skillsCatalog().contains { $0["id"] == id }
+    }
+
+    /// For Settings → Skills: each curated skill with whether it already exists in `~/.claude/skills/<id>`.
+    static func skillsState() -> [String: Any] {
+        let fm = FileManager.default
+        let items: [[String: Any]] = skillsCatalog().map { s in
+            let id = s["id"] ?? ""
+            return [
+                "id": id,
+                "name": s["name"] ?? id,
+                "description": s["description"] ?? "",
+                "source": s["source"] ?? "",
+                "installed": fm.fileExists(atPath: skillsDir.appendingPathComponent(id).path)
+            ]
+        }
+        return ["skills": items, "dir": skillsDir.path]
+    }
+
+    static func addSkill(_ id: String) -> [String: Any] {
+        guard isValidSkillId(id) else { return ["error": "unknown skill"] }
+        guard let root = bundledSkills else { return ["error": "skills bundle missing"] }
+        let src = root.appendingPathComponent(id)
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: src.path) else { return ["error": "skill files missing"] }
+        let dest = skillsDir.appendingPathComponent(id)
+        do {
+            try fm.createDirectory(at: skillsDir, withIntermediateDirectories: true)
+            if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
+            try fm.copyItem(at: src, to: dest)
+        } catch {
+            return ["error": error.localizedDescription]
+        }
+        return skillsState()
+    }
+
+    static func removeSkill(_ id: String) -> [String: Any] {
+        guard isValidSkillId(id) else { return ["error": "unknown skill"] }
+        let dest = skillsDir.appendingPathComponent(id)
+        let fm = FileManager.default
+        if fm.fileExists(atPath: dest.path) {
+            do {
+                try fm.removeItem(at: dest)
+            } catch {
+                return ["error": error.localizedDescription]
+            }
+        }
+        return skillsState()
+    }
+
     // MARK: Settings
 
     /// For Settings: each saver's state, and what rtk saved so far (its `gain`).
@@ -712,7 +794,7 @@ enum TokenSavers {
     }
 }
 
-/// Settings' token saver requests (web/cloud.js): their state with what rtk saved, and the switches.
+/// Settings' token saver requests (web/cloud.js): their state with what rtk saved, the switches, and curated skills.
 final class SaversBridge: NSObject, WKScriptMessageHandlerWithReply {
     func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
@@ -728,6 +810,23 @@ final class SaversBridge: NSObject, WKScriptMessageHandlerWithReply {
         case "set":
             guard let kind = TokenSavers.Kind(rawValue: body["which"] as? String ?? "") else { return replyHandler(nil, "unknown saver") }
             TokenSavers.set(kind, body["on"] as? Bool == true) { answer() }
+        case "skills":
+            TokenSavers.queue.async {
+                let s = TokenSavers.skillsState()
+                DispatchQueue.main.async { MainActor.assumeIsolated { replyHandler(s, nil) } }
+            }
+        case "addSkill":
+            let id = body["id"] as? String ?? ""
+            TokenSavers.queue.async {
+                let s = TokenSavers.addSkill(id)
+                DispatchQueue.main.async { MainActor.assumeIsolated { replyHandler(s, nil) } }
+            }
+        case "removeSkill":
+            let id = body["id"] as? String ?? ""
+            TokenSavers.queue.async {
+                let s = TokenSavers.removeSkill(id)
+                DispatchQueue.main.async { MainActor.assumeIsolated { replyHandler(s, nil) } }
+            }
         default: replyHandler(nil, "unknown request")
         }
     }

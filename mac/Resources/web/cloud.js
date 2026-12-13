@@ -1079,6 +1079,7 @@ window.Cloud = (() => {
     if (pane) window.Settings?.show(pane, false);
     setTimeout(() => window.Settings?.focusTarget()?.focus(), 100);
     renderSaver();
+    renderSkills();
     renderNotesAI();
     renderUI();
     window.Fonts?.mount(q('.mn-settings'));
@@ -1262,6 +1263,98 @@ window.Cloud = (() => {
         showSavers(await saversCall({ type: 'set', which, on }).catch(() => null));
       };
     });
+  }
+
+  // ---------- curated Claude skills ----------
+  // Browse useful skills bundled with the app and add/remove them in ~/.claude/skills/<id> (TokenSavers.swift / savers.js).
+  let skillsData = [];
+  const safeHttps = (u) => {
+    try {
+      const parsed = new URL(String(u || ''));
+      return parsed.protocol === 'https:' ? parsed.href : '';
+    } catch {
+      return '';
+    }
+  };
+  const sourceLabel = (u) => {
+    try {
+      const parsed = new URL(u);
+      return `${parsed.host}${parsed.pathname}`.replace(/\/$/, '');
+    } catch {
+      return String(u || '');
+    }
+  };
+  function paintSkills() {
+    const list = q('.sk-list');
+    if (!list) return;
+    const find = q('.sk-find');
+    const query = (find ? find.value : '').trim().toLowerCase();
+    const meta = q('.sk-meta');
+    const none = q('.sk-none');
+    const total = skillsData.length;
+    const installedCount = skillsData.filter((s) => s.installed).length;
+    if (meta) meta.textContent = total ? t('settings.skills.count', { installed: installedCount, total }) : '';
+    const shown = query
+      ? skillsData.filter((s) => `${s.name} ${s.id} ${s.description} ${s.source}`.toLowerCase().includes(query))
+      : skillsData;
+    list.hidden = shown.length === 0;
+    if (none) none.hidden = !(total > 0 && shown.length === 0);
+    if (!shown.length) {
+      list.innerHTML = '';
+      return;
+    }
+    list.innerHTML = shown.map((s) => {
+      const href = safeHttps(s.source);
+      const link = href
+        ? `<a class="st-ln sk-src" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(sourceLabel(href))} \u2197</a>`
+        : '';
+      const badge = s.installed ? `<span class="sk-badge">${esc(t('settings.skills.added'))}</span>` : '';
+      const btn = s.installed
+        ? `<button type="button" class="st-btn sk-rm" data-skill="${esc(s.id)}" data-act="remove">${esc(t('settings.skills.remove'))}</button>`
+        : `<button type="button" class="st-btn st-primary sk-add" data-skill="${esc(s.id)}" data-act="add">${esc(t('settings.skills.add'))}</button>`;
+      return `<div class="hk-row st-row sk-row">` +
+        `<span class="st-l">` +
+        `<span class="sk-head"><b>${esc(s.name)}</b><em class="st-tag">${esc(s.id)}</em>${badge}</span>` +
+        `<small class="sk-desc">${esc(s.description)}</small>` +
+        `${link}` +
+        `</span>` +
+        btn +
+        `</div>`;
+    }).join('');
+    list.querySelectorAll('button[data-skill]').forEach((btn) => {
+      btn.onclick = async () => {
+        const id = btn.dataset.skill;
+        const act = btn.dataset.act;
+        const item = skillsData.find((x) => x.id === id);
+        btn.disabled = true;
+        btn.textContent = act === 'add' ? t('settings.skills.adding') : t('settings.skills.removing');
+        const res = await saversCall({ type: act === 'add' ? 'addSkill' : 'removeSkill', id }).catch(() => null);
+        if (!res || res.error || !Array.isArray(res.skills)) {
+          toast((res && res.error) || t('settings.skills.failed'));
+          paintSkills();
+          return;
+        }
+        skillsData = res.skills;
+        paintSkills();
+        const label = item ? item.name : id;
+        toast(act === 'add' ? t('settings.skills.addedToast', { name: label, id }) : t('settings.skills.removedToast', { name: label }));
+      };
+    });
+  }
+  async function loadSkills() {
+    if (!SAVERS || !q('.sk-list')) return;
+    const res = await saversCall({ type: 'skills' }).catch(() => null);
+    if (res && Array.isArray(res.skills)) skillsData = res.skills;
+    paintSkills();
+  }
+  function renderSkills() {
+    if (!SAVERS || !q('.sk-list')) return;
+    const find = q('.sk-find');
+    if (find && !find.dataset.skBound) {
+      find.dataset.skBound = '1';
+      find.oninput = () => paintSkills();
+    }
+    loadSkills();
   }
 
   // ---------- AI tools and the notes ----------
@@ -3686,5 +3779,5 @@ window.Cloud = (() => {
     // Opened for a purpose (the account menu's Settings…, a badge's sign in, the shortcut list's "Change shortcuts…"):
     // that category, Account unless another is named, whatever was open last time. The gear and the app menu open the last one.
     openMenu(pane);
-  }, openProfile, openPerson, openFriend, openUpdate, openFeedback, openSanctions, openWhatsNew, openTips, showView, current: () => shown, renderPower, renderCleanup, renderDiscord, close, copyHandle, statusMenu, keyFind, paintMe: () => S && renderId(S) };
+  }, openProfile, openPerson, openFriend, openUpdate, openFeedback, openSanctions, openWhatsNew, openTips, showView, current: () => shown, renderPower, renderCleanup, renderDiscord, refreshSkills: loadSkills, close, copyHandle, statusMenu, keyFind, paintMe: () => S && renderId(S) };
 })();

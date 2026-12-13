@@ -166,6 +166,7 @@ cp "$ICON" "$APP/Contents/Resources/AppIcon.icns"
 # checksums) the first time a Mac builds, and caveman's rules.
 [ -x vendor/rtk/rtk ] || scripts/fetch-rtk.sh || true
 cp -R Resources/caveman "$APP/Contents/Resources/caveman"
+cp -R Resources/skills "$APP/Contents/Resources/skills"
 if [ -x vendor/rtk/rtk ]; then
   mkdir -p "$APP/Contents/Resources/bin"
   cp vendor/rtk/rtk "$APP/Contents/Resources/bin/rtk"

@@ -1,0 +1,50 @@
+[
+  {
+    "id": "frontend-design",
+    "name": "Frontend Design",
+    "description": "Create distinctive, production-grade frontend interfaces with bold aesthetics and zero generic AI slop.",
+    "source": "https://github.com/anthropics/skills/tree/main/skills/frontend-design"
+  },
+  {
+    "id": "systematic-debugging",
+    "name": "Systematic Debugging",
+    "description": "Root-cause debugging workflow: reproduce, isolate, form hypotheses, and verify before patching.",
+    "source": "https://github.com/obra/superpowers/tree/main/skills/systematic-debugging"
+  },
+  {
+    "id": "test-driven-development",
+    "name": "Test-Driven Development",
+    "description": "Red-green-refactor discipline: write a failing test first, implement minimally, then clean up.",
+    "source": "https://github.com/obra/superpowers/tree/main/skills/test-driven-development"
+  },
+  {
+    "id": "code-review",
+    "name": "Code Review",
+    "description": "Thorough pull-request and diff review focused on bugs, edge cases, security, and maintainability.",
+    "source": "https://github.com/anthropics/claude-code/tree/main/plugins/code-review"
+  },
+  {
+    "id": "mcp-builder",
+    "name": "MCP Builder",
+    "description": "Guide for designing and building high-quality Model Context Protocol (MCP) servers in TypeScript or Python.",
+    "source": "https://github.com/anthropics/skills/tree/main/skills/mcp-builder"
+  },
+  {
+    "id": "skill-creator",
+    "name": "Skill Creator",
+    "description": "Create, structure, and refine your own custom Claude skills with clear triggers and instructions.",
+    "source": "https://github.com/anthropics/skills/tree/main/skills/skill-creator"
+  },
+  {
+    "id": "webapp-testing",
+    "name": "Webapp Testing",
+    "description": "Verify local web apps end-to-end with Playwright: inspect DOM state, console logs, and screenshots.",
+    "source": "https://github.com/anthropics/skills/tree/main/skills/webapp-testing"
+  },
+  {
+    "id": "writing-plans",
+    "name": "Writing Plans",
+    "description": "Turn specs and requirements into clear, bite-sized implementation plans with exact files and verification steps.",
+    "source": "https://github.com/obra/superpowers/tree/main/skills/writing-plans"
+  }
+]

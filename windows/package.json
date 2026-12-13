@@ -60,6 +60,10 @@
         "to": "caveman"
       },
       {
+        "from": "../mac/Resources/skills",
+        "to": "skills"
+      },
+      {
         "from": "vendor/rtk",
         "to": "bin"
       }

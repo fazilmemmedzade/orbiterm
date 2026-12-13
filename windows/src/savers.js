@@ -37,6 +37,7 @@ function createSavers({ settings, ownDir, bundled, claudeDir, codexDir, home = o
   const localRtk = path.join(home, '.local', 'bin', 'rtk.exe');
   const localMark = path.join(binDir, 'local-rtk.sha256');
   const ourCaveman = path.join(ownDir, 'caveman');
+  const skillsDir = path.join(claudeDir, 'skills');
   const settingsFile = path.join(claudeDir, 'settings.json');
   const codexHooks = path.join(codexDir, 'hooks.json');
   const geminiDir = path.join(home, '.gemini');
@@ -749,10 +750,76 @@ function createSavers({ settings, ownDir, bundled, claudeDir, codexDir, home = o
     });
   }
 
+  // ---------- curated skills ----------
+  function readSkillsCatalog() {
+    if (!bundled || !bundled.skills) return [];
+    const file = path.join(bundled.skills, 'catalog.json');
+    let raw;
+    try {
+      raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch {
+      return [];
+    }
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((s) => s && typeof s.id === 'string' && s.id.length > 0 && typeof s.name === 'string' && typeof s.description === 'string' && typeof s.source === 'string')
+      .map((s) => ({ id: s.id, name: s.name, description: s.description, source: s.source }));
+  }
+
+  function validSkill(id) {
+    if (typeof id !== 'string' || !id || /[\\/]/.test(id) || id === '.' || id === '..' || id.includes('..')) return false;
+    return readSkillsCatalog().some((s) => s.id === id);
+  }
+
+  function skillsStateSync() {
+    const skills = readSkillsCatalog().map((s) => ({
+      ...s,
+      installed: exists(path.join(skillsDir, s.id)),
+    }));
+    return { skills, dir: skillsDir };
+  }
+
+  function skillsState() {
+    return serial(async () => skillsStateSync());
+  }
+
+  function addSkill(id) {
+    return serial(async () => {
+      if (!validSkill(id)) return { error: 'unknown skill' };
+      const src = bundled && bundled.skills ? path.join(bundled.skills, id) : '';
+      if (!src || !exists(src)) return { error: 'skill files missing' };
+      const dest = path.join(skillsDir, id);
+      try {
+        fs.mkdirSync(skillsDir, { recursive: true });
+        if (exists(dest)) fs.rmSync(dest, { recursive: true, force: true });
+        fs.cpSync(src, dest, { recursive: true, force: true });
+      } catch (e) {
+        return { error: String((e && e.message) || e) };
+      }
+      return skillsStateSync();
+    });
+  }
+
+  function removeSkill(id) {
+    return serial(async () => {
+      if (!validSkill(id)) return { error: 'unknown skill' };
+      const dest = path.join(skillsDir, id);
+      try {
+        if (exists(dest)) fs.rmSync(dest, { recursive: true, force: true });
+      } catch (e) {
+        return { error: String((e && e.message) || e) };
+      }
+      return skillsStateSync();
+    });
+  }
+
   return {
     binDir,
     state,
     set,
+    skillsState,
+    addSkill,
+    removeSkill,
     /** At a launch: each saver on unless the user turned it off. The user's own is kept current, and the app's goes out
      *  of its way (both would run). */
     autoStart() {
